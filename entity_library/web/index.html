@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>EntityLib 实体库管理</title>
+  <style>
+    :root {
+      --shell: #15333f;
+      --shell-soft: #214753;
+      --canvas: #f2f6f7;
+      --surface: #ffffff;
+      --text: #17313d;
+      --muted: #718087;
+      --line: #e1e8e9;
+      --teal: #167d70;
+      --teal-dark: #10675d;
+      --mint: #55c5b2;
+      --danger: #b54a4a;
+      --shadow: 0 20px 60px rgba(21, 51, 63, .18);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { background: var(--canvas); }
+    body {
+      margin: 0; color: var(--text); background: var(--canvas);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 14px; line-height: 1.75; line-break: strict;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .45; }
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+      outline: 3px solid rgba(22, 125, 112, .22); outline-offset: 2px;
+    }
+    .app-shell { min-height: 100vh; display: grid; grid-template-columns: 236px minmax(0, 1fr); }
+    .sidebar {
+      position: sticky; top: 0; height: 100vh; z-index: 30;
+      display: flex; flex-direction: column; overflow-y: auto;
+      padding: 27px 18px 20px; color: #d8e4e6; background: var(--shell);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 26px; }
+    .brand-mark { width: 34px; height: 34px; padding: 7px; border: 1px solid #6e8b93; display: grid; align-content: center; gap: 5px; }
+    .brand-mark i { height: 3px; display: block; background: var(--mint); }
+    .brand-mark i:last-child { width: 65%; background: #fff; }
+    .brand strong { display: block; color: #fff; font-size: 17px; letter-spacing: -.2px; }
+    .brand span { display: block; color: #93abb2; font-size: 11px; line-height: 1.4; }
+    .primary-nav { display: grid; gap: 5px; }
+    .nav-button {
+      width: 100%; min-height: 42px; display: flex; align-items: center; gap: 11px;
+      padding: 9px 12px; border: 0; border-radius: 6px;
+      color: #b8cbd0; background: transparent; text-align: left; font-weight: 550;
+    }
+    .nav-button:hover { color: #fff; background: rgba(255,255,255,.05); }
+    .nav-button[aria-current="page"] { color: #fff; background: var(--shell-soft); box-shadow: inset 2px 0 var(--mint); }
+    .nav-symbol { position: relative; width: 16px; height: 16px; flex: 0 0 auto; opacity: .9; }
+    .nav-symbol.entities { border: 1px solid currentColor; border-radius: 3px; }
+    .nav-symbol.entities::before, .nav-symbol.entities::after { content: ""; position: absolute; left: 3px; right: 3px; height: 1px; background: currentColor; }
+    .nav-symbol.entities::before { top: 4px; } .nav-symbol.entities::after { top: 9px; }
+    .nav-symbol.link::before, .nav-symbol.link::after { content: ""; position: absolute; width: 8px; height: 5px; border: 1px solid currentColor; border-radius: 5px; transform: rotate(-35deg); }
+    .nav-symbol.link::before { left: 0; top: 3px; } .nav-symbol.link::after { right: 0; bottom: 3px; }
+    .sidebar-section { margin-top: 29px; }
+    .sidebar-label { display: flex; align-items: center; justify-content: space-between; padding: 0 12px 9px; color: #849fa7; font-size: 12px; }
+    .type-nav { display: grid; gap: 2px; }
+    .type-button {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      min-height: 36px; padding: 6px 12px; border: 0; border-radius: 5px;
+      color: #a9c0c6; background: transparent; text-align: left; font-size: 13px;
+    }
+    .type-button:hover { color: #fff; background: rgba(255,255,255,.04); }
+    .type-button[aria-pressed="true"] { color: #fff; background: rgba(85,197,178,.11); }
+    .type-count { min-width: 22px; color: #79979f; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .type-button[aria-pressed="true"] .type-count { color: var(--mint); }
+    .sidebar-footer { margin-top: auto; padding: 24px 12px 0; color: #7f9aa2; font-size: 11px; }
+    .sync-state { display: flex; align-items: center; gap: 7px; color: #acc2c7; }
+    .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px rgba(85,197,178,.09); }
+    .sidebar-footer p { margin: 4px 0 0; }
+    .app-main { min-width: 0; }
+    .mobile-bar { display: none; }
+    .main-content { width: min(1360px, 100%); margin: 0 auto; padding: 42px 42px 50px; }
+    .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
+    .page-header h1 { margin: 0; font-size: 28px; line-height: 1.35; letter-spacing: -.6px; font-weight: 680; }
+    .page-header p { margin: 7px 0 0; max-width: 560px; color: var(--muted); font-size: 13px; }
+    .page-actions { display: flex; gap: 9px; flex: 0 0 auto; }
+    .btn {
+      min-height: 38px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px;
+      background: var(--surface); color: var(--text); font-weight: 600;
+      transition: background-color .15s ease, border-color .15s ease;
+    }
+    .btn:hover { background: #f8fafa; border-color: #c9d5d7; }
+    .btn-primary { color: #fff; background: var(--teal); border-color: var(--teal); }
+    .btn-primary:hover { background: var(--teal-dark); border-color: var(--teal-dark); }
+    .btn-plain { background: transparent; }
+    .btn-danger { color: var(--danger); border-color: #e8cfcf; }
+    .btn-small { min-height: 32px; padding: 4px 11px; font-size: 12px; }
+    .control {
+      width: 100%; min-height: 40px; padding: 8px 11px;
+      border: 1px solid #d4dfe1; border-radius: 6px; background: #fff; color: var(--text);
+    }
+    .control::placeholder { color: #95a2a7; }
+    .control:focus { border-color: var(--teal); }
+    .control:read-only { background: #f2f5f5; color: var(--muted); }
+    .entity-context { display: flex; align-items: baseline; gap: 9px; margin-bottom: 15px; }
+    .entity-context h2 { margin: 0; font-size: 16px; font-weight: 650; }
+    .entity-context span { color: var(--muted); font-size: 12px; }
+    .entity-context strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+    .list-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 13px; }
+    .search-form { flex: 1; position: relative; max-width: 510px; min-width: 180px; }
+    .subtype-filter { width: 246px; flex: 0 0 auto; color: var(--text); background-color: var(--surface); }
+    .search-form .control { padding-right: 74px; }
+    .search-submit { position: absolute; top: 4px; right: 4px; bottom: 4px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--teal); padding: 0 12px; font-size: 12px; font-weight: 650; }
+    .clear-search { border: 0; background: transparent; color: var(--muted); padding: 5px; font-size: 12px; }
+    .page-size { width: 108px; margin-left: auto; color: var(--muted); font-size: 12px; }
+    .entity-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th { padding: 12px 16px; border-bottom: 1px solid var(--line); background: #fafcfc; color: var(--muted); font-size: 12px; font-weight: 550; text-align: left; }
+    td { padding: 17px 16px; border-bottom: 1px solid #e9eff0; vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr[data-eid] { transition: background-color .12s ease; }
+    tbody tr[data-eid]:hover { background: #fbfdfd; }
+    th:nth-child(1) { width: 22%; } th:nth-child(2) { width: 16%; } th:nth-child(3) { width: 12%; }
+    th:nth-child(4) { width: 29%; } th:nth-child(5) { width: 9%; } th:nth-child(6) { width: 12%; text-align: right; }
+    td:last-child { text-align: right; }
+    .entity-name { color: var(--text); font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+    .eid { margin-top: 2px; color: #8a989d; font-size: 11px; line-height: 1.5; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .entity-title-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .listing-state { padding: 0 5px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 11px; line-height: 1.7; white-space: nowrap; }
+    .listing-state.delisted { border-color: #dfb8b8; color: var(--danger); background: var(--surface); }
+    .listing-state.pending { border-color: #cbd8d3; color: #566d65; background: var(--surface); }
+    .evidence-list { margin: 0; display: grid; gap: 9px; }
+    .evidence-list > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; }
+    .evidence-list dt { color: var(--muted); font-size: 12px; }
+    .evidence-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .evidence-list small { display: block; color: var(--muted); }
+    .evidence-review { margin: 12px 0 0; color: var(--danger); font-size: 12px; }
+    .type-name { font-weight: 600; font-size: 13px; }
+    .sub-type { color: var(--muted); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+    .ticker { font-weight: 650; font-variant-numeric: tabular-nums; }
+    .market { color: var(--muted); font-size: 11px; }
+    .alias-list { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .alias-chip { display: inline-flex; align-items: center; max-width: 160px; border-radius: 4px; background: #edf3f3; color: #476069; font-size: 11px; line-height: 1.7; }
+    .alias-label { padding: 2px 4px 2px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .alias-remove { align-self: stretch; padding: 0 5px; border: 0; background: transparent; color: #8b9a9f; }
+    .alias-remove:hover { color: var(--danger); background: #e5eeee; }
+    .alias-more, .alias-add { padding: 2px 5px; border: 0; background: transparent; color: var(--teal); font-size: 11px; white-space: nowrap; }
+    .alias-more:hover, .alias-add:hover { text-decoration: underline; }
+    .no-alias { color: #9aa7ab; font-size: 11px; }
+    .popularity { font-variant-numeric: tabular-nums; color: #4c626a; }
+    .edit-button { min-width: 52px; }
+    .empty { padding: 60px 20px !important; text-align: center; color: var(--muted); }
+    .empty strong { display: block; margin-bottom: 4px; color: var(--text); font-size: 14px; }
+    .panel-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; border-top: 1px solid var(--line); }
+    .page-label { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .page-actions-inline { display: flex; gap: 7px; }
+    .query-panel { padding: 26px; border: 1px solid #d6e4e2; border-radius: 10px; background: #f7fbfa; }
+    .query-label { display: block; margin-bottom: 9px; font-weight: 650; }
+    .query-grid { display: grid; grid-template-columns: minmax(240px, 1fr) 190px 100px auto; gap: 10px; }
+    .query-grid .control { min-height: 46px; }
+    #link-query { font-size: 16px; }
+    .query-examples { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 13px; color: var(--muted); font-size: 12px; }
+    .example { padding: 2px 8px; border: 1px solid #d4e3e1; border-radius: 4px; background: #fff; color: #42645f; font-size: 11px; }
+    .example:hover { border-color: var(--teal); color: var(--teal); }
+    .results-panel { margin-top: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 19px; border-bottom: 1px solid var(--line); }
+    .results-head h2 { margin: 0; font-size: 14px; }
+    .link-summary { color: var(--muted); font-size: 12px; }
+    .link-hit { display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(160px, 1fr) minmax(180px, 1fr) auto; align-items: center; gap: 20px; padding: 18px 20px; border-bottom: 1px solid #e9eff0; }
+    .link-hit:last-child { border-bottom: 0; }
+    .hit-canonical { font-weight: 650; font-size: 15px; overflow-wrap: anywhere; }
+    .hit-eid { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    .hit-meta { color: #546a72; font-size: 12px; }
+    .hit-meta span { display: block; color: var(--muted); font-size: 11px; }
+    .hit-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag { display: inline-flex; padding: 2px 7px; border-radius: 4px; background: #edf2f3; color: #536970; font-size: 11px; }
+    .tag-match { color: var(--teal-dark); background: #e6f3ef; }
+    .score { color: var(--teal); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .result-empty { padding: 45px 20px; color: var(--muted); text-align: center; }
+    .link-placeholder { margin-top: 22px; padding: 36px 20px; border-top: 1px solid var(--line); color: var(--muted); text-align: center; }
+    dialog {
+      width: min(760px, calc(100vw - 30px)); max-height: calc(100vh - 42px); padding: 0;
+      border: 0; border-radius: 12px; background: var(--surface); color: var(--text);
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    dialog::backdrop { background: rgba(15,39,49,.48); backdrop-filter: blur(2px); }
+    dialog form { max-height: calc(100vh - 42px); display: flex; flex-direction: column; }
+    .dialog-head { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 21px 25px 18px; border-bottom: 1px solid var(--line); }
+    .dialog-head h2 { margin: 0; font-size: 19px; line-height: 1.5; }
+    .dialog-head p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .icon-button { padding: 2px 6px; border: 0; background: transparent; color: var(--muted); font-size: 21px; line-height: 1.4; }
+    .dialog-body { flex: 1 1 auto; overflow-y: auto; padding: 22px 25px 25px; }
+    .dialog-actions { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 25px; border-top: 1px solid var(--line); background: #fbfcfc; }
+    .dialog-actions-right { display: flex; gap: 8px; margin-left: auto; }
+    .form-section + .form-section { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); }
+    .form-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+    .form-section h3 { margin: 0; font-size: 13px; font-weight: 650; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px 16px; }
+    .field-wide { grid-column: 1 / -1; }
+    .field label { display: block; margin-bottom: 5px; color: #4e636b; font-size: 12px; font-weight: 600; }
+    .field small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .text-button { border: 0; background: transparent; color: var(--teal); padding: 3px 0; font-size: 12px; }
+    .text-button:hover { text-decoration: underline; }
+    .alias-edit-row { display: grid; grid-template-columns: minmax(130px,1fr) 170px 80px 28px; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .alias-empty { padding: 13px 0; color: var(--muted); font-size: 12px; }
+    .section-note { margin: -5px 0 13px; color: var(--muted); font-size: 12px; }
+    .derived-panel { padding: 13px 15px; border-left: 2px solid var(--teal); background: #f4f8f7; }
+    .derived-panel p { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+    .derived-list { display: flex; flex-wrap: wrap; gap: 7px; }
+    .derived-token { display: inline-flex; flex-direction: column; padding: 4px 8px; border: 1px solid #d8e4e1; border-radius: 4px; background: #fff; line-height: 1.45; }
+    .derived-token code { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+    .derived-token span { color: var(--muted); font-size: 10px; }
+    .history-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 22px; }
+    .history-bucket { min-width: 0; padding-left: 13px; border-left: 2px solid #cfab6a; }
+    .history-bucket .form-section-head { margin-bottom: 8px; }
+    .history-bucket h4 { margin: 0; font-size: 12px; font-weight: 650; color: #765924; }
+    .structured-edit-row { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--line); }
+    .structured-edit-main { display: grid; grid-template-columns: minmax(90px,1fr) 70px 66px 26px; gap: 6px; }
+    .structured-edit-former { grid-template-columns: minmax(110px,1fr) 66px 26px; }
+    .structured-edit-meta { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .structured-edit-row .control { min-height: 34px; padding: 6px 8px; font-size: 11px; }
+    .structured-edit-row .remove-structured-row { color: var(--muted); }
+    .structured-meta-input::placeholder { color: #8b989c; }
+    dialog { width: min(900px, calc(100vw - 30px)); }
+    .danger-zone { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 26px; padding-top: 20px; border-top: 1px solid #f0dddd; }
+    .danger-zone p { margin: 0; color: var(--muted); font-size: 11px; }
+    #import-dialog { width: min(580px, calc(100vw - 30px)); }
+    #alias-dialog { width: min(580px, calc(100vw - 30px)); }
+    .drop-zone { display: block; padding: 36px 20px; border: 1px dashed #9fbdb7; border-radius: 8px; background: #f6fbf9; text-align: center; cursor: pointer; }
+    .drop-zone.dragging { border-color: var(--teal); background: #eaf5f1; }
+    .drop-zone strong { display: block; font-size: 15px; }
+    .drop-zone span { color: var(--muted); font-size: 12px; }
+    .file-name { margin: 12px 0 0; color: var(--teal); font-size: 12px; overflow-wrap: anywhere; }
+    .import-format { margin: 17px 0 0; color: var(--muted); font-size: 12px; }
+    .import-format code { color: var(--text); overflow-wrap: anywhere; }
+    .toast { position: fixed; top: 22px; right: 24px; z-index: 100; max-width: min(400px, calc(100vw - 36px)); padding: 11px 16px; border-left: 3px solid var(--mint); border-radius: 4px; color: #fff; background: var(--shell); box-shadow: 0 12px 35px rgba(21,51,63,.2); }
+    .toast.error { border-left-color: #f0a0a0; }
+    .sidebar-backdrop { display: none; }
+    @media (max-width: 1180px) {
+      .main-content { padding: 34px 28px 45px; }
+      .query-grid { grid-template-columns: 1fr 180px; }
+      .query-grid .btn { width: 100%; }
+      .link-hit { grid-template-columns: minmax(180px,1.2fr) 1fr 1fr auto; gap: 12px; }
+      th:nth-child(2) { width: 14%; } th:nth-child(4) { width: 28%; }
+    }
+    @media (max-width: 1050px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { position: fixed; left: 0; transform: translateX(-100%); width: 236px; transition: transform .2s ease; box-shadow: var(--shadow); }
+      body.nav-open .sidebar { transform: translateX(0); }
+      .sidebar-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(15,39,49,.42); }
+      body.nav-open .sidebar-backdrop { display: block; }
+      body.nav-open { overflow: hidden; }
+      .mobile-bar { height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 22px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.94); }
+      .mobile-brand { font-weight: 680; }
+      .mobile-sync { margin-left: auto; color: var(--muted); font-size: 11px; }
+      .menu-button { min-height: 32px; padding: 3px 9px; }
+    }
+    @media (max-width: 760px) {
+      .main-content { padding: 25px 17px 36px; }
+      .page-header { flex-direction: column; margin-bottom: 24px; }
+      .page-header h1 { font-size: 25px; }
+      .page-actions { width: 100%; }
+      .page-actions .btn { flex: 1; }
+      .list-toolbar { flex-wrap: wrap; }
+      .search-form { max-width: none; flex-basis: 100%; }
+      .page-size { margin-left: auto; }
+      .entity-panel { border-radius: 8px; }
+      table, tbody { display: block; }
+      thead { display: none; }
+      tbody tr[data-eid] { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; padding: 17px; border-bottom: 1px solid var(--line); }
+      tbody tr[data-eid]:last-child { border-bottom: 0; }
+      td { display: block; padding: 0; border: 0 !important; }
+      td:nth-child(1) { grid-column: 1; }
+      td:nth-child(2), td:nth-child(3) { display: inline-block; grid-row: 2; }
+      td:nth-child(2) { grid-column: 1; }
+      td:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; text-align: right; }
+      td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; }
+      td:nth-child(5) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      td:nth-child(6) { grid-column: 1 / -1; grid-row: 4; text-align: left; }
+      .edit-button { width: 100%; }
+      .alias-chip { max-width: 130px; }
+      .query-panel { padding: 19px; }
+      .query-grid { grid-template-columns: 1fr; }
+      .link-hit { grid-template-columns: 1fr auto; gap: 8px 16px; }
+      .hit-meta { grid-column: 1; }
+      .hit-tags { grid-column: 1 / -1; }
+      .score { grid-column: 2; grid-row: 1; }
+      .dialog-head, .dialog-body, .dialog-actions { padding-left: 17px; padding-right: 17px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field-wide { grid-column: auto; }
+      .alias-edit-row { grid-template-columns: 1fr 105px 64px 24px; gap: 5px; }
+      .history-grid { grid-template-columns: 1fr; }
+      .structured-edit-meta { grid-template-columns: 1fr; }
+      .danger-zone { align-items: flex-start; flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="管理导航">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+        <div><strong>EntityLib</strong><span>金融实体与链指管理</span></div>
+      </div>
+      <nav class="primary-nav" aria-label="主要功能">
+        <button class="nav-button" type="button" data-view-target="entities" aria-current="page"><span class="nav-symbol entities" aria-hidden="true"></span>实体管理</button>
+        <button class="nav-button" type="button" data-view-target="link" aria-current="false"><span class="nav-symbol link" aria-hidden="true"></span>链指测试</button>
+      </nav>
+      <section class="sidebar-section" aria-labelledby="category-title">
+        <div class="sidebar-label" id="category-title"><span>实体分类</span><span>数量</span></div>
+        <div class="type-nav" id="type-filters">
+          <button class="type-button" type="button" data-type="" aria-pressed="true"><span>全部实体</span><span class="type-count" data-count="">0</span></button>
+          <button class="type-button" type="button" data-type="organization" aria-pressed="false"><span>机构与公司</span><span class="type-count" data-count="organization">0</span></button>
+          <button class="type-button" type="button" data-type="crypto" aria-pressed="false"><span>加密资产</span><span class="type-count" data-count="crypto">0</span></button>
+          <button class="type-button" type="button" data-type="instrument" aria-pressed="false"><span>基金与指数</span><span class="type-count" data-count="instrument">0</span></button>
+          <button class="type-button" type="button" data-type="name" aria-pressed="false"><span>人物与博主</span><span class="type-count" data-count="name">0</span></button>
+          <button class="type-button" type="button" data-type="address" aria-pressed="false"><span>地理与行政</span><span class="type-count" data-count="address">0</span></button>
+          <button class="type-button" type="button" data-type="metric" aria-pressed="false"><span>量化指标</span><span class="type-count" data-count="metric">0</span></button>
+          <button class="type-button" type="button" data-type="production" aria-pressed="false"><span>行业与产品</span><span class="type-count" data-count="production">0</span></button>
+          <button class="type-button" type="button" data-type="concept" aria-pressed="false"><span>金融概念</span><span class="type-count" data-count="concept">0</span></button>
+        </div>
+      </section>
+      <footer class="sidebar-footer">
+        <div class="sync-state"><span class="sync-dot" aria-hidden="true"></span><span id="sync-state">索引已同步</span></div>
+        <p>SQLite 持久化 · V3.9.1</p>
+      </footer>
+    </aside>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="关闭导航"></button>
+
+    <div class="app-main">
+      <header class="mobile-bar">
+        <button class="btn btn-plain menu-button" id="menu-button" type="button" aria-controls="sidebar" aria-expanded="false">菜单</button>
+        <span class="mobile-brand">EntityLib</span><span class="mobile-sync">本地管理</span>
+      </header>
+      <main class="main-content">
+        <section class="view" id="entities-view" aria-labelledby="entities-title">
+          <header class="page-header">
+            <div><h1 id="entities-title">实体管理</h1><p>维护标准实体、代码和别名，所有修改都会同步到内存链指索引。</p></div>
+            <div class="page-actions"><button class="btn" id="open-import" type="button">导入 JSONL</button><button class="btn btn-primary" id="open-create" type="button">新增实体</button></div>
+          </header>
+          <div class="entity-context"><h2 id="scope-title">全部实体</h2><strong id="total-count">0</strong><span>条激活记录</span></div>
+          <div class="list-toolbar">
+            <select class="control subtype-filter" id="subtype-filter" aria-label="细粒度类型" hidden><option value="">全部细分类</option></select>
+            <form class="search-form" id="search-form"><input class="control" id="keyword" placeholder="搜索标准名、EID、代码或别名" aria-label="搜索实体"><button class="search-submit" type="submit">搜索</button></form>
+            <button class="clear-search" id="clear-search" type="button">清空</button>
+            <select class="control page-size" id="page-size" aria-label="每页记录数"><option value="15">15 条 / 页</option><option value="30">30 条 / 页</option><option value="50">50 条 / 页</option></select>
+          </div>
+          <section class="entity-panel" aria-label="实体列表">
+            <div class="table-scroll">
+              <table id="entity-table">
+                <thead><tr><th>实体</th><th>类别</th><th>市场与代码</th><th>别名索引</th><th>热度</th><th>操作</th></tr></thead>
+                <tbody id="entity-rows"><tr><td colspan="6" class="empty">正在读取实体库</td></tr></tbody>
+              </table>
+            </div>
+            <footer class="panel-footer"><span class="page-label" id="page-label">第 1 页</span><div class="page-actions-inline"><button class="btn btn-small" id="prev-page" type="button" disabled>上一页</button><button class="btn btn-small" id="next-page" type="button" disabled>下一页</button></div></footer>
+          </section>
+        </section>
+
+        <section class="view" id="link-tester" aria-labelledby="link-title" hidden>
+          <header class="page-header"><div><h1 id="link-title">链指测试</h1><p>用真实名称、代码或黑话验证召回结果；切换类别可检查歧义隔离。</p></div></header>
+          <section class="query-panel" aria-label="链指查询">
+            <form id="link-form">
+              <label class="query-label" for="link-query">输入实体名称、代码或别名</label>
+              <div class="query-grid">
+                <input class="control" id="link-query" required placeholder="例如 SOL、李宁、麦子店高盛">
+                <select class="control" id="link-type" aria-label="链指实体类别"><option value="">全库联合检索</option><option value="organization">仅机构与公司</option><option value="crypto">仅加密资产</option><option value="instrument">仅基金与指数</option><option value="name">仅人物与博主</option><option value="address">仅地理与行政</option><option value="metric">仅量化指标</option><option value="production">仅行业与产品</option><option value="concept">仅金融概念</option></select>
+                <select class="control" id="link-topk" aria-label="返回结果数"><option value="3">Top 3</option><option value="6" selected>Top 6</option><option value="10">Top 10</option></select>
+                <button class="btn btn-primary" id="run-link" type="submit">执行检索</button>
+              </div>
+            </form>
+            <div class="query-examples"><span>快速验证</span><button class="example" type="button" data-example="SOL">SOL 跨类歧义</button><button class="example" type="button" data-example="李宁">李宁双写</button><button class="example" type="button" data-example="麦子店高盛">麦子店高盛</button><button class="example" type="button" data-example="600030.SH">600030.SH</button></div>
+          </section>
+          <div class="link-placeholder" id="link-placeholder">结果会显示候选实体、命中方式与排序得分。</div>
+          <section class="results-panel" id="link-output" aria-label="链指结果" hidden>
+            <header class="results-head"><h2>召回候选</h2><span class="link-summary" id="link-summary"></span></header>
+            <div id="link-results"></div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="entity-dialog" aria-labelledby="entity-dialog-title">
+    <form id="entity-form">
+      <div class="dialog-head"><div><h2 id="entity-dialog-title">新增实体</h2><p>保存后立即写入实体库并更新内存索引</p></div><button class="icon-button" type="button" data-close aria-label="关闭实体编辑">×</button></div>
+      <div class="dialog-body">
+        <section class="form-section">
+          <div class="form-section-head"><h3>基本信息</h3></div>
+          <div class="form-grid">
+            <div class="field"><label for="form-eid">实体 EID</label><input class="control" id="form-eid" name="eid" required placeholder="例如 CRYPTO_SOL"><small>全库唯一，编辑时不可修改</small></div>
+            <div class="field"><label for="form-canonical">标准名称</label><input class="control" id="form-canonical" name="canonical" required placeholder="例如 Solana"></div>
+            <div class="field"><label for="form-primary-type">顶层类别</label><select class="control" id="form-primary-type" name="primary_type" required><option value="organization">机构与公司</option><option value="crypto">加密资产</option><option value="instrument">基金与指数</option><option value="name">人物与博主</option><option value="address">地理与行政</option><option value="metric">量化指标</option><option value="production">行业与产品</option><option value="concept">金融概念</option></select></div>
+            <div class="field"><label for="form-sub-type">细粒度类型</label><select class="control" id="form-sub-type" name="sub_type" required></select></div>
+            <div class="field"><label for="form-market">交易市场</label><input class="control" id="form-market" name="market" placeholder="例如 US、HK、CRYPTO"></div>
+            <div class="field"><label for="form-ticker">证券或代币代码</label><input class="control" id="form-ticker" name="ticker" placeholder="例如 SOL"></div>
+            <div class="field"><label for="form-popularity">热度先验</label><input class="control" id="form-popularity" name="popularity" type="number" min="0" max="1" step="0.01" required value="0.80"><small>取值 0.00 至 1.00，参与候选排序</small></div>
+            <div class="field"><label for="form-boost">正向消歧关键词</label><input class="control" id="form-boost" name="boost_keywords" placeholder="使用逗号分隔"></div>
+            <div class="field field-wide"><label for="form-suppress">负向消歧关键词</label><input class="control" id="form-suppress" name="suppress_keywords" placeholder="使用逗号分隔，可留空"></div>
+          </div>
+        </section>
+        <section class="form-section" aria-labelledby="derived-title">
+          <div class="form-section-head"><h3 id="derived-title">自动索引</h3></div>
+          <div class="derived-panel"><p>由标准名与代码实时派生，只进内存链路，无需也无法手动添加。</p><div class="derived-list" id="derived-preview"></div></div>
+        </section>
+        <section class="form-section" aria-labelledby="current-alias-title">
+          <div class="form-section-head"><h3 id="current-alias-title">现行有效别名</h3><button class="text-button" id="add-alias-row" type="button">添加现行别名</button></div>
+          <p class="section-note">仅保留当前仍在使用的称谓。历史代码、并行代码与外部标识在各自区域维护。</p>
+          <div id="alias-editor"></div>
+        </section>
+        <section class="form-section" aria-labelledby="history-title">
+          <div class="form-section-head"><h3 id="history-title">历史标识</h3><span class="page-label">默认低权重 · 时间未知可留空</span></div>
+          <div class="history-grid">
+            <section class="history-bucket" aria-labelledby="old-ticker-title">
+              <div class="form-section-head"><h4 id="old-ticker-title">历史旧代码</h4><button class="text-button" id="add-history-row" type="button">添加旧代码</button></div>
+              <div id="history-editor"></div>
+            </section>
+            <section class="history-bucket" aria-labelledby="former-name-title">
+              <div class="form-section-head"><h4 id="former-name-title">历史曾用名</h4><button class="text-button" id="add-former-row" type="button">添加曾用名</button></div>
+              <div id="former-editor"></div>
+            </section>
+          </div>
+        </section>
+        <section class="form-section" id="structured-evidence" hidden></section>
+      </div>
+      <div class="dialog-actions"><button class="btn btn-danger btn-small" id="disable-entity" type="button" hidden>停用实体</button><div class="dialog-actions-right"><button class="btn" type="button" data-close>取消</button><button class="btn btn-primary" id="save-entity" type="submit">保存实体</button></div></div>
+    </form>
+  </dialog>
+
+  <dialog id="alias-dialog" aria-labelledby="alias-dialog-title">
+    <form id="alias-form">
+      <input type="hidden" id="alias-eid">
+      <div class="dialog-head"><div><h2 id="alias-dialog-title">新增别名</h2><p id="alias-entity-name"></p></div><button class="icon-button" type="button" data-close aria-label="关闭别名编辑">×</button></div>
+      <div class="dialog-body"><div class="form-grid"><div class="field field-wide"><label for="alias-text">别名文本</label><input class="control" id="alias-text" required placeholder="简称、英文名或黑话"></div><div class="field"><label for="alias-kind">别名类型</label><select class="control" id="alias-kind"><option value="short_name">short_name</option><option value="full_name">full_name</option><option value="en_name">en_name</option><option value="slang">slang</option><option value="abbr_ambiguous">abbr_ambiguous</option><option value="cn_translit">cn_translit</option></select></div><div class="field"><label for="alias-weight">匹配权重</label><input class="control" id="alias-weight" type="number" min="0" max="1" step="0.01" required value="0.95"></div></div></div>
+      <div class="dialog-actions"><div class="dialog-actions-right"><button class="btn" type="button" data-close>取消</button><button class="btn btn-primary" id="save-alias" type="submit">添加别名</button></div></div>
+    </form>
+  </dialog>
+
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <form id="import-form">
+      <div class="dialog-head"><div><h2 id="import-title">批量导入 JSONL</h2><p>单文件上限 10 MB；任一行无效则整批不写入</p></div><button class="icon-button" type="button" data-close aria-label="关闭导入">×</button></div>
+      <div class="dialog-body"><label class="drop-zone" id="drop-zone" for="import-file"><strong>选择或拖入 JSONL 文件</strong><span>UTF-8 编码，每行一个实体对象，支持空行与 # 注释</span><input id="import-file" type="file" accept=".jsonl,.json,application/x-ndjson" hidden></label><p class="file-name" id="import-file-name">尚未选择文件</p><p class="import-format">必需字段：<code>eid, canonical, primary_type</code>。相同 EID 会更新原记录，sub_type 缺省时使用 primary_type。</p></div>
+      <div class="dialog-actions"><div class="dialog-actions-right"><button class="btn" type="button" data-close>取消</button><button class="btn btn-primary" id="start-import" type="submit">开始导入</button></div></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    (() => {
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const typeLabels = { organization: "机构与公司", crypto: "加密资产", instrument: "基金与指数", name: "人物与博主", address: "地理与行政", metric: "量化指标", production: "行业与产品", concept: "金融概念" };
+      const subTypeTaxonomy = {
+        organization: [
+          { value: "listed_company", label: "上市公司" }, { value: "unlisted_company", label: "未上市商业公司/独角兽" },
+          { value: "broker_research", label: "券商/证券研究所" }, { value: "fund_manager", label: "公募基金/私募资管" },
+          { value: "regulator", label: "政府部门/央行/监管机构" }, { value: "exchange", label: "交易所/自律组织" },
+          { value: "academic_institution", label: "高校/科研机构" }
+        ],
+        crypto: [
+          { value: "coin_token", label: "公链原生币/功能代币" }, { value: "stablecoin", label: "法币/算法稳定币" },
+          { value: "layer1_layer2", label: "公链底层与二层网络" }, { value: "defi_protocol", label: "DeFi/Web3 协议" },
+          { value: "nft_collection", label: "头部 NFT 系列" }
+        ],
+        instrument: [
+          { value: "mutual_fund", label: "公募开放式/封闭式基金" }, { value: "etf", label: "场内 ETF 基金" },
+          { value: "index", label: "市场指数" }, { value: "convertible_bond", label: "可转换公司债券" },
+          { value: "gov_credit_bond", label: "国债/地方债/信用债" }, { value: "futures_options", label: "期货与期权合约" }
+        ],
+        name: [
+          { value: "executive", label: "上市公司高管/创始人" }, { value: "analyst", label: "卖方分析师/经济学家" },
+          { value: "fund_person", label: "基金经理/知名投资人" }, { value: "kol_investor", label: "财经博主/大V/游资" },
+          { value: "public_figure", label: "政商界名流/公众人物" }
+        ],
+        address: [
+          { value: "country", label: "国家与主权经济体" }, { value: "province_state", label: "省/直辖市/州" },
+          { value: "city", label: "地级市/核心城市" }, { value: "economic_zone", label: "经济区/自贸区/都市圈" }
+        ],
+        metric: [
+          { value: "financial_metric", label: "财务报表指标" }, { value: "valuation_metric", label: "估值倍数指标" },
+          { value: "market_metric", label: "盘面交易与资金指标" }, { value: "macro_metric", label: "宏观经济统计指标" },
+          { value: "onchain_metric", label: "区块链链上量化指标" }
+        ],
+        production: [
+          { value: "industry_sector", label: "标准行业板块" }, { value: "product_hardware", label: "具体消费品/硬件设备" },
+          { value: "commodity", label: "大宗商品/原材料" }, { value: "tech_process", label: "制造工艺/基础设施技术" }
+        ],
+        concept: [
+          { value: "trading_mechanism", label: "市场交易与资金机制" }, { value: "macro_policy", label: "宏观政策与监管制度" },
+          { value: "market_event", label: "市场异动与风险事件" }, { value: "crypto_concept", label: "加密与 Web3 抽象范畴" },
+          { value: "tech_paradigm", label: "抽象泛科技范式" }
+        ],
+        others: [
+          { value: "financial_doc", label: "金融信息载体与文件" }, { value: "market_board", label: "特色榜单与大盘统称" },
+          { value: "corporate_action", label: "公司治理与常规事项" }
+        ]
+      };
+      const state = { type: "", subType: "", keyword: "", limit: 15, offset: 0, total: 0, items: [], loading: false };
+      let entityStats = { taxonomy: subTypeTaxonomy, by_sub_type: {} };
+      let requestVersion = 0, editingEntity = null, toastTimer;
+
+      function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+      }
+      async function request(path, options = {}) {
+        const response = await fetch(path, options);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const detail = Array.isArray(data.detail) ? data.detail.map((item) => item.msg).join("；") : data.detail;
+          throw new Error(detail || `请求失败（HTTP ${response.status}）`);
+        }
+        return data;
+      }
+      function notify(message, isError = false) {
+        clearTimeout(toastTimer);
+        $("toast").textContent = message;
+        $("toast").classList.toggle("error", isError);
+        $("toast").hidden = false;
+        toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3600);
+      }
+      function setNavigation(open) {
+        document.body.classList.toggle("nav-open", open);
+        $("menu-button").setAttribute("aria-expanded", String(open));
+      }
+      function switchView(view) {
+        const isLink = view === "link";
+        $("entities-view").hidden = isLink;
+        $("link-tester").hidden = !isLink;
+        document.querySelectorAll("[data-view-target]").forEach((button) => button.setAttribute("aria-current", button.dataset.viewTarget === view ? "page" : "false"));
+        document.title = isLink ? "链指测试 · EntityLib" : "EntityLib 实体库管理";
+        history.replaceState(null, "", isLink ? "#link" : "#entities");
+        setNavigation(false);
+        if (isLink) $("link-query").focus();
+      }
+      async function loadStats() {
+        try {
+          const data = await request("/entities/stats");
+          document.querySelectorAll("[data-count]").forEach((node) => {
+            node.textContent = node.dataset.count ? data.by_type[node.dataset.count] || 0 : data.total;
+          });
+          entityStats = data;
+          renderSubTypeFilter();
+          $("sync-state").textContent = "索引已同步";
+        } catch (error) {
+          $("sync-state").textContent = "状态读取失败";
+          notify(error.message, true);
+        }
+      }
+      function renderSubTypeFilter() {
+        const select = $("subtype-filter");
+        select.hidden = !state.type;
+        const counts = entityStats.by_sub_type?.[state.type] || {};
+        const options = entityStats.taxonomy?.[state.type] || [];
+        const current = state.subType;
+        select.innerHTML = `<option value="">全部细分类</option>${options.map((option) => `<option value="${option.value}">${escapeHTML(option.label)} (${counts[option.value] || 0})</option>`).join("")}`;
+        state.subType = options.some((option) => option.value === current) ? current : "";
+        select.value = state.subType;
+      }
+      function typeOptions(selected) {
+        const currentTypes = ["full_name", "short_name", "en_name", "slang", "abbr_ambiguous", "cn_translit"];
+        const types = currentTypes.includes(selected) ? currentTypes : [...currentTypes, selected];
+        return types.map((type) => `<option value="${type}"${type === selected ? " selected" : ""}>${escapeHTML(type)}</option>`).join("");
+      }
+      function aliasPreview(item) {
+        const aliases = (item.aliases || []).filter((alias) => alias.alias_type !== "canonical"
+          && alias.text.trim().toLocaleLowerCase() !== String(item.canonical).trim().toLocaleLowerCase());
+        if (!aliases.length) return '<span class="no-alias">未配置别名</span><button class="alias-add" type="button" data-action="add-alias">添加</button>';
+        const chips = aliases.slice(0, 2).map((alias) => `<span class="alias-chip" title="${escapeHTML(alias.alias_type)} · 权重 ${Number(alias.weight).toFixed(2)}"><span class="alias-label">${escapeHTML(alias.text)}</span><button class="alias-remove" type="button" data-action="remove-alias" data-alias="${escapeHTML(alias.text)}" aria-label="删除别名 ${escapeHTML(alias.text)}">×</button></span>`).join("");
+        const more = aliases.length > 2 ? `<button class="alias-more" type="button" data-action="edit" title="管理全部 ${aliases.length} 个别名">+${aliases.length - 2}</button>` : "";
+        return `${chips}${more}<button class="alias-add" type="button" data-action="add-alias">添加</button>`;
+      }
+      function renderStructuredEvidence(item) {
+        const panel = $("structured-evidence");
+        const rows = (item?.parallel_tickers || []).map((entry) =>
+          `<div><dt>并行代码</dt><dd>${escapeHTML(entry.value)}<small>${escapeHTML(entry.market || "未知市场")} · ${escapeHTML(entry.ticker_role || "parallel")} · ${escapeHTML(entry.source || "来源未标注")}</small></dd>`);
+        for (const [key, value] of Object.entries(item?.external_ids || {})) {
+          rows.push(`<div><dt>外部标识</dt><dd>${escapeHTML(value)}<small>${escapeHTML(key)}</small></dd></div>`);
+        }
+        const reviews = item?.extra?.evidence_review_required || [];
+        const note = reviews.length ? `<p class="evidence-review">${reviews.length} 条原始证据时间窗异常，已保留在隔离区。</p>` : "";
+        if (!rows.length && !reviews.length) { panel.hidden = true; panel.innerHTML = ""; return; }
+        panel.innerHTML = `<div class="form-section-head"><h3>其他关系与外部标识</h3><span class="page-label">证据只读</span></div><dl class="evidence-list">${rows.join("")}</dl>${note}<p class="alias-empty">这些结构化关系会随本次编辑一并保留。</p>`;
+        panel.hidden = false;
+      }
+      function listingBadge(item) {
+        const status = item.extra?.listing_status;
+        const sourceStatus = item.extra?.source_status;
+        if (status === "delisted") return '<span class="listing-state delisted">已退市</span>';
+        if (status === "suspended") return '<span class="listing-state">停牌</span>';
+        if (sourceStatus === "pending_listing") return '<span class="listing-state pending">待上市</span>';
+        return "";
+      }
+      function entityRow(item) {
+        const popularity = Math.max(0, Math.min(1, Number(item.popularity) || 0));
+        return `<tr data-eid="${escapeHTML(item.eid)}">
+          <td><div class="entity-title-line"><div class="entity-name">${escapeHTML(item.canonical)}</div>${listingBadge(item)}</div><div class="eid">${escapeHTML(item.eid)}</div></td>
+          <td><div class="type-name">${escapeHTML(typeLabels[item.primary_type] || item.primary_type)}</div><div class="sub-type">${escapeHTML(item.sub_type)}</div></td>
+          <td><div class="ticker">${escapeHTML(item.ticker || "—")}</div><div class="market">${escapeHTML(item.market || "未设置市场")}</div></td>
+          <td><div class="alias-list">${aliasPreview(item)}</div></td>
+          <td><span class="popularity">${popularity.toFixed(2)}</span></td>
+          <td><button class="btn btn-small edit-button" type="button" data-action="edit">编辑</button></td>
+        </tr>`;
+      }
+      function renderEntities() {
+        if (state.loading) {
+          $("entity-rows").innerHTML = '<tr><td colspan="6" class="empty">正在读取实体库</td></tr>';
+        } else {
+          $("entity-rows").innerHTML = state.items.length ? state.items.map(entityRow).join("") : '<tr><td colspan="6" class="empty"><strong>这里还没有实体</strong>调整筛选条件，或新增、导入一条实体记录。</td></tr>';
+        }
+        const subTypeLabel = (subTypeTaxonomy[state.type] || []).find((option) => option.value === state.subType)?.label;
+        $("scope-title").textContent = subTypeLabel || (state.type ? typeLabels[state.type] || state.type : "全部实体");
+        $("total-count").textContent = state.total;
+        const page = state.total ? Math.floor(state.offset / state.limit) + 1 : 1;
+        const pages = Math.max(1, Math.ceil(state.total / state.limit));
+        $("page-label").textContent = `第 ${page} / ${pages} 页 · 共 ${state.total} 条`;
+        $("prev-page").disabled = state.offset === 0;
+        $("next-page").disabled = state.offset + state.limit >= state.total;
+      }
+      async function loadEntities() {
+        const version = ++requestVersion;
+        state.loading = true; renderEntities();
+        const params = new URLSearchParams({ limit: state.limit, offset: state.offset });
+        if (state.type) params.set("primary_type", state.type);
+        if (state.subType) params.set("sub_type", state.subType);
+        if (state.keyword) params.set("keyword", state.keyword);
+        try {
+          const data = await request(`/entities?${params}`);
+          if (version !== requestVersion) return;
+          state.total = data.total; state.items = data.items;
+        } catch (error) {
+          if (version === requestVersion) notify(error.message, true);
+        } finally {
+          if (version === requestVersion) { state.loading = false; renderEntities(); }
+        }
+      }
+      async function refreshAll() { await Promise.all([loadEntities(), loadStats()]); }
+      function aliasEditRow(alias) {
+        return `<div class="alias-edit-row"><input class="control alias-input" value="${escapeHTML(alias.text || "")}" placeholder="当前仍在使用的称谓" aria-label="别名文本"><select class="control alias-kind-input" aria-label="别名类型">${typeOptions(alias.alias_type || "short_name")}</select><input class="control alias-weight-input" type="number" min="0" max="1" step="0.01" value="${Number(alias.weight ?? 0.95)}" aria-label="匹配权重"><button class="icon-button remove-alias-row" type="button" aria-label="移除此行">×</button></div>`;
+      }
+      function renderAliasEditor(aliases) {
+        $("alias-editor").innerHTML = aliases.length ? aliases.map(aliasEditRow).join("") : '<div class="alias-empty">尚未配置现行别名，标准名称仍可正常链指。</div>';
+      }
+      function collectAliasRows() {
+        return [...$("alias-editor").querySelectorAll(".alias-edit-row")].map((row) => ({ text: row.querySelector(".alias-input").value.trim(), alias_type: row.querySelector(".alias-kind-input").value, weight: Number(row.querySelector(".alias-weight-input").value) }));
+      }
+      function structuredRow(kind, entry) {
+        const isHistory = kind === "history";
+        const main = isHistory ? `<div class="structured-edit-main"><input class="control" data-field="value" value="${escapeHTML(entry.value || "")}" placeholder="如 832000" aria-label="历史代码"><input class="control" data-field="market" value="${escapeHTML(entry.market || "")}" placeholder="市场" aria-label="历史代码市场"><input class="control" data-field="weight" type="number" min="0" max="1" step="0.01" value="${Number(entry.weight ?? 0.85)}" aria-label="历史代码权重"><button class="icon-button remove-structured-row" type="button" aria-label="移除历史代码">×</button></div>` : `<div class="structured-edit-main structured-edit-former"><input class="control" data-field="value" value="${escapeHTML(entry.value || "")}" placeholder="曾用名称" aria-label="曾用名称"><input class="control" data-field="weight" type="number" min="0" max="1" step="0.01" value="${Number(entry.weight ?? 0.82)}" aria-label="曾用名权重"><button class="icon-button remove-structured-row" type="button" aria-label="移除曾用名">×</button></div>`;
+        return `<div class="structured-edit-row" data-structured-row data-alias-type="${escapeHTML(entry.alias_type || "former_name")}">${main}<div class="structured-edit-meta"><input class="control structured-meta-input" data-field="source" value="${escapeHTML(entry.source || "")}" placeholder="证据来源" aria-label="证据来源"><input class="control structured-meta-input" data-field="valid_from" value="${escapeHTML(entry.valid_from || "")}" placeholder="生效时间" aria-label="生效时间"><input class="control structured-meta-input" data-field="valid_to" value="${escapeHTML(entry.valid_to || "")}" placeholder="废止时间" aria-label="废止时间"></div></div>`;
+      }
+      function renderStructuredRows(kind, items) {
+        const container = $(kind === "history" ? "history-editor" : "former-editor");
+        const empty = kind === "history" ? "无历史代码" : "无曾用名";
+        container.innerHTML = items.length ? items.map((entry) => structuredRow(kind, entry)).join("") : `<div class="alias-empty">${empty}</div>`;
+      }
+      function collectStructuredRows(kind) {
+        const container = $(kind === "history" ? "history-editor" : "former-editor");
+        return [...container.querySelectorAll("[data-structured-row]")].map((row) => {
+          const field = (name) => row.querySelector(`[data-field="${name}"]`)?.value.trim() || "";
+          const item = { value: field("value"), source: field("source"), valid_from: field("valid_from"),
+            valid_to: field("valid_to"), weight: Number(row.querySelector('[data-field="weight"]').value) };
+          if (kind === "history") item.market = field("market").toUpperCase();
+          else item.alias_type = row.dataset.aliasType || "former_name";
+          return item;
+        });
+      }
+      function codeVariants(value, market) {
+        const raw = String(value || "").trim().toLowerCase();
+        if (!raw) return [];
+        let code = raw, mkt = String(market || "").trim().toLowerCase();
+        const suffix = raw.match(/^(\d{5,6})\.(sh|sz|bj|hk)$/i), prefix = raw.match(/^(sh|sz|bj|hk)(\d{5,6})$/i);
+        if (suffix) { code = suffix[1]; mkt = suffix[2]; }
+        if (prefix) { code = prefix[2]; mkt = prefix[1]; }
+        const variants = new Set([raw]);
+        if (suffix || prefix) variants.add(code);
+        if (/^\d{6}$/.test(code) && ["sh", "sz", "bj"].includes(mkt)) {
+          variants.add(`${mkt}${code}`); variants.add(`${code}.${mkt}`);
+        }
+        return [...variants];
+      }
+      function renderDerivedPreview() {
+        const form = $("entity-form"), tokens = [];
+        const addToken = (text, type, weight, derived = false) => {
+          if (text) tokens.push({ text, meta: `${type} · ${Number(weight).toFixed(2)}${derived ? " · 派生" : ""}` });
+        };
+        addToken(form.elements.canonical.value.trim(), "canonical", 1);
+        for (const [index, code] of codeVariants(form.elements.ticker.value, form.elements.market.value).entries()) {
+          addToken(code, "ticker", 0.98, index > 0);
+        }
+        for (const item of collectStructuredRows("history")) {
+          for (const code of codeVariants(item.value, item.market)) addToken(code, "historical_ticker", item.weight, true);
+        }
+        const seen = new Set();
+        $("derived-preview").innerHTML = tokens.filter((token) => {
+          const key = `${token.text}|${token.meta}`;
+          if (seen.has(key)) return false;
+          seen.add(key); return true;
+        }).map((token) => `<span class="derived-token"><code>${escapeHTML(token.text)}</code><span>${escapeHTML(token.meta)}</span></span>`).join("") || '<span class="alias-empty">填写标准名后生成主索引</span>';
+      }
+      function updateSubTypeChoices(primaryType, selected = "") {
+        const options = subTypeTaxonomy[primaryType] || [];
+        const select = $("form-sub-type");
+        select.innerHTML = options.map((option) => `<option value="${option.value}">${option.label} (${option.value})</option>`).join("");
+        select.value = options.some((option) => option.value === selected) ? selected : options[0]?.value || "";
+      }
+      function onPrimaryTypeChange() {
+        updateSubTypeChoices($("form-primary-type").value);
+      }
+      function openEntityEditor(item) {
+        editingEntity = item || null;
+        const form = $("entity-form"); form.reset();
+        $("entity-dialog-title").textContent = item ? "编辑实体" : "新增实体";
+        form.elements.eid.readOnly = Boolean(item);
+        form.elements.eid.value = item?.eid || "";
+        form.elements.canonical.value = item?.canonical || "";
+        form.elements.primary_type.value = item?.primary_type || state.type || "organization";
+        updateSubTypeChoices(form.elements.primary_type.value, item?.sub_type || "listed_company");
+        form.elements.market.value = item?.market || "";
+        form.elements.ticker.value = item?.ticker || "";
+        form.elements.popularity.value = Number(item?.base_popularity ?? item?.popularity ?? 0.8);
+        const hints = item?.disambiguation_hints || {};
+        form.elements.boost_keywords.value = (hints.boost_keywords || []).join(", ");
+        form.elements.suppress_keywords.value = (hints.suppress_keywords || []).join(", ");
+        renderStructuredRows("history", item?.historical_tickers || []);
+        renderStructuredRows("former", item?.former_names || []);
+        renderStructuredEvidence(item);
+        renderAliasEditor(item ? (item.aliases || []).filter((alias) => alias.alias_type !== "canonical") : []);
+        renderDerivedPreview();
+        $("disable-entity").hidden = !item;
+        $("entity-dialog").showModal();
+        form.elements.eid.focus();
+      }
+      function splitKeywords(value) { return value.split(/[,，]/).map((word) => word.trim()).filter(Boolean); }
+      async function saveEntity(event) {
+        event.preventDefault();
+        const form = event.currentTarget, button = $("save-entity"); button.disabled = true;
+        const hints = { ...(editingEntity?.disambiguation_hints || {}) };
+        const boost = splitKeywords(form.elements.boost_keywords.value), suppress = splitKeywords(form.elements.suppress_keywords.value);
+        if (boost.length) hints.boost_keywords = boost; else delete hints.boost_keywords;
+        if (suppress.length) hints.suppress_keywords = suppress; else delete hints.suppress_keywords;
+        const payload = {
+          eid: form.elements.eid.value.trim(), canonical: form.elements.canonical.value.trim(), primary_type: form.elements.primary_type.value,
+          sub_type: form.elements.sub_type.value.trim(), market: form.elements.market.value.trim(), ticker: form.elements.ticker.value.trim(),
+          popularity: editingEntity?.popularity ?? Number(form.elements.popularity.value),
+          base_popularity: Number(form.elements.popularity.value), status: editingEntity?.status ?? 1,
+          aliases: collectAliasRows().filter((alias) => alias.text), disambiguation_hints: hints,
+          extra: editingEntity?.extra || {},
+          former_names: collectStructuredRows("former").filter((item) => item.value),
+          historical_tickers: collectStructuredRows("history").filter((item) => item.value),
+          parallel_tickers: editingEntity?.parallel_tickers || [],
+          external_ids: editingEntity?.external_ids || {}, cluster_id: editingEntity?.cluster_id || ""
+        };
+        try {
+          await request("/entities", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+          $("entity-dialog").close(); notify(`实体 ${payload.canonical} 已保存`); await refreshAll();
+        } catch (error) { notify(error.message, true); }
+        finally { button.disabled = false; }
+      }
+      async function disableEntity() {
+        const item = editingEntity;
+        if (!item || !window.confirm(`确认停用实体“${item.canonical}”？EID ${item.eid} 将从列表和链指索引移除，历史数据仍保留。`)) return;
+        try {
+          await request(`/entities/${encodeURIComponent(item.eid)}`, { method: "DELETE" });
+          if (state.items.length === 1 && state.offset > 0) state.offset -= state.limit;
+          $("entity-dialog").close(); notify(`实体 ${item.canonical} 已停用`); await refreshAll();
+        } catch (error) { notify(error.message, true); }
+      }
+      function openAliasEditor(item) {
+        $("alias-form").reset(); $("alias-eid").value = item.eid;
+        $("alias-entity-name").textContent = `${item.canonical} · ${item.eid}`;
+        $("alias-weight").value = "0.95"; $("alias-dialog").showModal(); $("alias-text").focus();
+      }
+      async function saveAlias(event) {
+        event.preventDefault();
+        const eid = $("alias-eid").value, text = $("alias-text").value.trim(), button = $("save-alias"); button.disabled = true;
+        try {
+          await request(`/entities/${encodeURIComponent(eid)}/aliases`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, alias_type: $("alias-kind").value, weight: Number($("alias-weight").value) }) });
+          $("alias-dialog").close(); notify(`别名 ${text} 已添加`); await refreshAll();
+        } catch (error) { notify(error.message, true); }
+        finally { button.disabled = false; }
+      }
+      async function removeAlias(eid, alias) {
+        if (!window.confirm(`确认删除别名“${alias}”？该别名会立即从链指索引移除。`)) return;
+        try {
+          await request(`/entities/${encodeURIComponent(eid)}/aliases?text=${encodeURIComponent(alias)}`, { method: "DELETE" });
+          notify(`别名 ${alias} 已删除`); await loadEntities();
+        } catch (error) { notify(error.message, true); }
+      }
+      async function runLinkTest(event) {
+        event.preventDefault(); const button = $("run-link"); button.disabled = true;
+        try {
+          const data = await request("/link/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: $("link-query").value.trim(), entity_type: $("link-type").value || null, top_k: Number($("link-topk").value) }) });
+          $("link-placeholder").hidden = true; $("link-output").hidden = false;
+          $("link-summary").textContent = `${data.entity_type === "ALL" ? "全库" : typeLabels[data.entity_type]} · ${data.hits.length} 条`;
+          $("link-results").innerHTML = data.hits.length ? data.hits.map((hit) => `<article class="link-hit"><div><div class="hit-canonical">${escapeHTML(hit.canonical)}</div><div class="hit-eid">${escapeHTML(hit.eid)}</div></div><div class="hit-meta">${escapeHTML(hit.ticker || "无代码")}<span>${escapeHTML(hit.market || "未设置市场")}</span></div><div class="hit-tags"><span class="tag">${escapeHTML(typeLabels[hit.primary_type] || hit.primary_type)}</span><span class="tag">${escapeHTML(hit.sub_type)}</span><span class="tag tag-match">命中 ${escapeHTML(hit.matched_alias_type)}</span></div><span class="score">${Number(hit.score).toFixed(4)}</span></article>`).join("") : '<div class="result-empty">没有命中激活实体，请检查文本或类别筛选。</div>';
+        } catch (error) { notify(error.message, true); }
+        finally { button.disabled = false; }
+      }
+      function updateImportFile(file) { $("import-file-name").textContent = file ? `${file.name} · ${(file.size / 1024).toFixed(1)} KB` : "尚未选择文件"; }
+      async function importJSONL(event) {
+        event.preventDefault(); const file = $("import-file").files[0];
+        if (!file) { notify("请先选择 JSONL 文件", true); return; }
+        if (file.size > 10 * 1024 * 1024) { notify("JSONL 文件不能超过 10 MB", true); return; }
+        const button = $("start-import"); button.disabled = true;
+        try {
+          const data = await request("/entities/import", { method: "POST", headers: { "Content-Type": "application/x-ndjson" }, body: await file.text() });
+          $("import-dialog").close(); $("import-form").reset(); updateImportFile(null); state.offset = 0;
+          notify(`导入 ${data.imported} 条，内存索引现有 ${data.total_active_indexed} 条`); await refreshAll();
+        } catch (error) { notify(error.message, true); }
+        finally { button.disabled = false; }
+      }
+
+      document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.viewTarget)));
+      $("menu-button").addEventListener("click", () => setNavigation(!document.body.classList.contains("nav-open")));
+      $("sidebar-backdrop").addEventListener("click", () => setNavigation(false));
+      $("type-filters").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-type]"); if (!button) return;
+        state.type = button.dataset.type; state.subType = ""; state.offset = 0;
+        document.querySelectorAll(".type-button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+        renderSubTypeFilter();
+        switchView("entities"); loadEntities();
+      });
+      $("search-form").addEventListener("submit", (event) => { event.preventDefault(); state.keyword = $("keyword").value.trim(); state.offset = 0; loadEntities(); });
+      $("subtype-filter").addEventListener("change", (event) => { state.subType = event.target.value; state.offset = 0; loadEntities(); });
+      $("clear-search").addEventListener("click", () => { $("keyword").value = ""; state.keyword = ""; state.offset = 0; loadEntities(); });
+      $("page-size").addEventListener("change", (event) => { state.limit = Number(event.target.value); state.offset = 0; loadEntities(); });
+      $("prev-page").addEventListener("click", () => { state.offset = Math.max(0, state.offset - state.limit); loadEntities(); });
+      $("next-page").addEventListener("click", () => { state.offset += state.limit; loadEntities(); });
+      $("entity-rows").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-action]"); if (!button) return;
+        const row = button.closest("[data-eid]"), item = state.items.find((entity) => entity.eid === row?.dataset.eid);
+        if (!item) return;
+        if (button.dataset.action === "edit") openEntityEditor(item);
+        if (button.dataset.action === "add-alias") openAliasEditor(item);
+        if (button.dataset.action === "remove-alias") removeAlias(item.eid, button.dataset.alias);
+      });
+      $("open-create").addEventListener("click", () => openEntityEditor(null));
+      $("form-primary-type").addEventListener("change", onPrimaryTypeChange);
+      $("entity-form").addEventListener("submit", saveEntity);
+      $("disable-entity").addEventListener("click", disableEntity);
+      $("add-alias-row").addEventListener("click", () => renderAliasEditor([...collectAliasRows(), { text: "", alias_type: "short_name", weight: 0.95 }]));
+      $("alias-editor").addEventListener("click", (event) => {
+        if (!event.target.closest(".remove-alias-row")) return;
+        const rows = collectAliasRows(), rowNodes = [...$("alias-editor").querySelectorAll(".alias-edit-row")];
+        rows.splice(rowNodes.indexOf(event.target.closest(".alias-edit-row")), 1); renderAliasEditor(rows);
+      });
+      $("add-history-row").addEventListener("click", () => {
+        const rows = collectStructuredRows("history");
+        rows.push({ value: "", market: $("form-market").value.trim().toUpperCase(), source: "", valid_from: "", valid_to: "", weight: 0.85 });
+        renderStructuredRows("history", rows); renderDerivedPreview();
+      });
+      $("add-former-row").addEventListener("click", () => {
+        const rows = collectStructuredRows("former");
+        rows.push({ value: "", alias_type: "former_name", source: "", valid_from: "", valid_to: "", weight: 0.82 });
+        renderStructuredRows("former", rows);
+      });
+      ["history", "former"].forEach((kind) => {
+        const container = $(kind === "history" ? "history-editor" : "former-editor");
+        container.addEventListener("click", (event) => {
+          if (!event.target.closest(".remove-structured-row")) return;
+          const rows = collectStructuredRows(kind), rowNodes = [...container.querySelectorAll("[data-structured-row]")];
+          rows.splice(rowNodes.indexOf(event.target.closest("[data-structured-row]")), 1);
+          renderStructuredRows(kind, rows); renderDerivedPreview();
+        });
+        container.addEventListener("input", renderDerivedPreview);
+      });
+      ["form-canonical", "form-ticker", "form-market"].forEach((id) => $(id).addEventListener("input", renderDerivedPreview));
+      $("alias-form").addEventListener("submit", saveAlias);
+      $("link-form").addEventListener("submit", runLinkTest);
+      document.querySelectorAll("[data-example]").forEach((button) => button.addEventListener("click", () => { $("link-query").value = button.dataset.example; $("link-form").requestSubmit(); }));
+      $("open-import").addEventListener("click", () => $("import-dialog").showModal());
+      $("import-form").addEventListener("submit", importJSONL);
+      $("import-file").addEventListener("change", (event) => updateImportFile(event.target.files[0]));
+      const dropZone = $("drop-zone");
+      ["dragenter", "dragover"].forEach((name) => dropZone.addEventListener(name, (event) => { event.preventDefault(); dropZone.classList.add("dragging"); }));
+      ["dragleave", "drop"].forEach((name) => dropZone.addEventListener(name, (event) => { event.preventDefault(); dropZone.classList.remove("dragging"); }));
+      dropZone.addEventListener("drop", (event) => { if (!event.dataTransfer.files.length) return; $("import-file").files = event.dataTransfer.files; updateImportFile(event.dataTransfer.files[0]); });
+      document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
+      document.querySelectorAll("dialog").forEach((dialog) => dialog.addEventListener("click", (event) => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+      }));
+      switchView(location.hash === "#link" ? "link" : "entities");
+      refreshAll();
+    })();
+  </script>
+</body>
+</html>

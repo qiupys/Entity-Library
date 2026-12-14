@@ -1,0 +1,23 @@
+# 临时文件（调试脚本/中间产物，禁止提交）
+tmp/*
+!tmp/.gitkeep
+
+# 数据库与缓存
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/
+__pycache__/
+*.py[cod]
+
+# 环境
+.venv/
+.env
+.env.*
+!.env.example
+secrets.env
+.DS_Store
+
+# 本地工作区与打包产物
+.workbuddy/
+*.egg-info/

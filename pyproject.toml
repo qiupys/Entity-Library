@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "entity-library"
+version = "0.1.0"
+description = "独立实体链指 SDK：SQLite 持久化 + 内存倒排"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "numpy>=1.24"]
+api = ["fastapi>=0.100", "uvicorn>=0.20"]
+ml = ["numpy>=1.24"]
+
+[tool.setuptools.packages.find]
+include = ["entity_library*"]
+
+[tool.setuptools.package-data]
+entity_library = ["web/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
